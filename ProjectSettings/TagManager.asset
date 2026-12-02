@@ -8,6 +8,7 @@ TagManager:
   - Enemy
   - Goal
   - Wall
+  - winText
   layers:
   - Default
   - TransparentFX

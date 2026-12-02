@@ -25,7 +25,6 @@ namespace Chapter.Singleton
             }
             if (player.GetComponent<Movement>().jumpedEnemy == true)
             {
-                audioSource.PlayOneShot(jumpSound);
                 audioSource.PlayOneShot(enemyDeathSound);
             }
 

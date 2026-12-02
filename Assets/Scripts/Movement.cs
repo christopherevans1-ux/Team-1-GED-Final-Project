@@ -20,7 +20,7 @@ public class Movement : MonoBehaviour
     private Dictionary<GameAction, ICommand> commands;
     public bool canUndo = true;
     public Vector3 pastPlayerPos;
-    public float timer = 0;
+    public GameObject winText;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -63,11 +63,10 @@ public class Movement : MonoBehaviour
 
         BoolReset();
 
-        timer += Time.deltaTime;
-        if (timer >= 2)
+        if (gameManager.GetComponent<GameManager>().undoTimer >= 2)
         {
             pastPlayerPos = player.transform.position;
-            timer = 0;
+            gameManager.GetComponent<GameManager>().undoTimer = 0;
         }
 
         URCommand trackMovement = new URMoveCommand(player.transform, pastPlayerPos);
