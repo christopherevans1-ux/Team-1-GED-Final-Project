@@ -2,6 +2,8 @@ using Chapter.Singleton;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using System.Collections.Generic;
+using Unity.XR.Oculus.Input;
+using System.Xml.Serialization;
 
 public class Movement : MonoBehaviour
 {
@@ -17,10 +19,11 @@ public class Movement : MonoBehaviour
     public bool hasWon = false;
     public GameManager gameManager;
     public bool jumpedEnemy = false;
+    private bool landingVFXEnabled = false;
     private Dictionary<GameAction, ICommand> commands;
     public bool canUndo = true;
     public Vector3 pastPlayerPos;
-    public float timer = 0;
+    public GameObject winText;
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
@@ -63,11 +66,10 @@ public class Movement : MonoBehaviour
 
         BoolReset();
 
-        timer += Time.deltaTime;
-        if (timer >= 2)
+        if (gameManager.GetComponent<GameManager>().undoTimer >= 2)
         {
             pastPlayerPos = player.transform.position;
-            timer = 0;
+            gameManager.GetComponent<GameManager>().undoTimer = 0;
         }
 
         URCommand trackMovement = new URMoveCommand(player.transform, pastPlayerPos);
@@ -81,22 +83,43 @@ public class Movement : MonoBehaviour
 
     private void OnCollisionEnter2D(Collision2D collision)
     {
+        if(!isDead && !hasWon && landingVFXEnabled && collision.gameObject.CompareTag("Ground"))
+        {
+            for(int i = 0; i < collision.contactCount; i++)
+            {
+                ContactPoint2D contact = collision.GetContact(i);
+
+                if(contact.normal.y > 0.5f)
+                {
+                    landingVFXEnabled = false;
+
+                    if(GetComponent<Subject>() != null)
+                    {
+                        GetComponent<Subject>().NotifyLanding(contact.point);
+                    }
+
+                    break;
+                }
+            }
+        }
+
         if (collision.gameObject.tag == "Enemy" && (player.transform.position.y - collision.gameObject.transform.position.y <= 0.2f) && collision.gameObject.GetComponent<Enemy>().enemyDead == false)
         {
             Debug.Log("You Died to an enemy");
-            isDead = true;
-        }
+            Die();
+        }        
     }
     private void OnTriggerEnter2D(Collider2D collision)
     {
-        if(collision.gameObject.name == "Goal")
+        if(collision.gameObject.name == "Goal" && !hasWon)
         {
             hasWon = true;
+            GetComponent<Subject>().NotifyWon();
         }
         if (collision.gameObject.name == "Void")
         {
             Debug.Log("You died to the void");
-            isDead = true;
+            Die();
         }
     }
     private void OnCollisionStay2D(Collision2D collision)
@@ -132,5 +155,20 @@ public class Movement : MonoBehaviour
     public void Jump()
     {
         rb.AddForce(jumpForce, (ForceMode2D)ForceMode.Impulse);
+        landingVFXEnabled = true;
+        player.GetComponent<Subject>().NotifyJump();
+    }
+    public void EnableLandingVFX()
+    {
+        landingVFXEnabled = true;
+    }
+
+    private void Die()
+    {
+        if(!isDead)
+        {
+            isDead = true;
+            GetComponent<Subject>().NotifyDeath();
+        }
     }
 }

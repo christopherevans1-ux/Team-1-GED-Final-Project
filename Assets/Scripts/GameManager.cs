@@ -11,25 +11,42 @@ namespace Chapter.Singleton
         public EnemySpawner spawner;
         public bool isPaused = false;
         public float timer = 0f;
+        public float undoTimer = 0f;
         private ICommand pauseCommand;
+        public GameObject winText;
+        public GameObject rebindText;
+        [SerializeField] private BasicESpawner factory;
+        public Observer firstDeathAchievement;
+        private bool firstTime = false;
+        [SerializeField] private VFXEffects vfxEffects;
 
         // Start is called once before the first execution of Update after the MonoBehaviour is created
         void Start()
         {
             //Enemy enemy = spawner.SpawnEnemy();
-            pauseCommand = new ActionCommands(TogglePause);
         }
 
         // Update is called once per frame
         void Update()
         {
+            pauseCommand = new ActionCommands(TogglePause);
+            //rebindText = GameObject.Find("Rebine Panel");
             player = GameObject.Find("Player");
+            winText = player.GetComponent<Movement>().winText;
             spawner = FindAnyObjectByType<EnemySpawner>();
+            factory = FindObjectOfType<BasicESpawner>();
             goal = GameObject.Find("Goal");
+            undoTimer += Time.deltaTime;
 
             SpawnLoop();
             deathRestart();
             winSequence();
+
+            if(player.GetComponent<Movement>().isDead == true && firstTime == false)
+            {
+                firstDeathAchievement.playerDied();
+                firstTime = true;
+            }
 
             if(!KeyRebineMenu.isOpen && Input.GetKeyDown(KeyBindings.Pause))
             {
@@ -49,9 +66,10 @@ namespace Chapter.Singleton
         public void SpawnLoop()
         {
             timer += Time.deltaTime;
-            if(timer >= 3)
+            if(timer >= 3 && player.GetComponent<Movement>().hasWon == false)
             {
-                Enemy enemy = spawner.SpawnEnemy();
+                Enemy enemyBasic = factory.SpawnEnemy(EnemyType.Basic, spawner.transform.position);
+                //Enemy enemy = spawner.SpawnEnemy(EnemyType.Basic, spawner.transform.position);
                 timer = 0;
             }
         }
@@ -60,19 +78,22 @@ namespace Chapter.Singleton
         {
             isPaused = true;
             Time.timeScale = 0;
+            rebindText.SetActive(true);
         }
 
         public void ResumeGame()
         {
             isPaused = false;
             Time.timeScale = 1;
+            rebindText.SetActive(false);
         }
 
         public void winSequence()
         {
+            if(player.GetComponent<Movement>().hasWon == false) winText.SetActive(false);
             if (player.GetComponent<Movement>().hasWon == true)
             {
-                Debug.Log("You Win!");
+                winText.SetActive(true);
             }
         }
         public void TogglePause()
@@ -85,6 +106,15 @@ namespace Chapter.Singleton
             {
                 PauseGame();
             }
+        }
+
+        public void PlayLanding(Vector2 position)
+        {
+            vfxEffects.PlayLanding(position);
+        }
+        public void PlayStomp(Vector2 position)
+        {
+            vfxEffects.PlayStomp(position);
         }
     }
 }
