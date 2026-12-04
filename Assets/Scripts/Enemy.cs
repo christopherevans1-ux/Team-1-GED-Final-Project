@@ -27,7 +27,6 @@ public class Enemy : MonoBehaviour
    [SerializeField] private Transform[] waypoints;
     private int currentWaypointIndex = 0;
 
-
     public IObjectPool<Enemy> Pool { get; set; }
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     
