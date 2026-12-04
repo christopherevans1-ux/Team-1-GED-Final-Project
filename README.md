@@ -1,3 +1,190 @@
+GED Final Project Submission:
+Roles:
+Christopher: Game mechanics programmer (Object pooling enemy, dirty flag, achievement observer & state, improved Factory spawner)
+Yushan: UI and game mechanics programmer (Object pooling VFX, improved audio manager, vfx observer and state)
+Owen: Game level designer (level generator improvement, profiling, Enemy states)
+
+# Game Design Pattern Improvements:
+## Factory Enemy Spawner: 
+Spawner now falls closer in-line to the factory pattern standard. It now can spawn both enemy types. This was done due to feedback that the spawner had the right idea, however it didn’t fully reflect the factory pattern we learnt in class.
+<img src="./Screenshots/Factory_EnemyType.png" width="100">
+<img src="./Screenshots/Factory_SpawnEnemy.png" width="100">
+
+
+
+## Audio Manager: 
+Used the Observer Pattern to significantly reduce calls to audio functions in Audio Manager. Meanwhile, fixed some bugs, such as when rebinding the jump function, the sound still played when pressing the space bar; played death sound consistently after the player died; when the player died and restarted, losing all sounds and VFX in the second round.
+<p align="center">
+  <img src="./Screenshots/AudioManager.png" width="100">
+  <img src="./Screenshots/AudioManager_Subject.png" width="100">
+</p>
+
+
+
+##Level Generation
+Level generation now generates on different y values, so that it can randomly jump up or down.
+BeforeAfter
+# Optimization Design Patterns:
+## Dirty Flag:
+### Pseudocode
+In Enemy script
+``` text
+//—Initialization—
+comparePOS <- (9,2)
+checkedPOS <- false
+//—Game Loop—
+Function Update():
+comparePOS <- this enemy position - player position
+if(comparePOS x & y are -25 < x/y < 25) checkedPOS <- true
+if(checkedPOS is true)
+		Do enemy movement
+```
+### Explanation: 
+Implemented by having a variable called comparePOS that takes the enemy position and subtracts it from the player. If the enemy is within range, it checks the checkedPOS bool to true, thus allowing the enemy to move around. This is to save space so that enemies that are far away from the player aren’t moving around and taking up space.
+## Object Pooling (Spawner):
+### Pseudocode
+**BasicESpawner**
+``` text
+//—Initialization—
+maxPoolSize <- 8
+stackDefaultCapacity <- 8
+Timer <- 0
+ObjectPoolSpawnerLocation
+basicPrefab
+
+//—Game Loop—
+Function IObjectPool():
+	Get functions
+		if(_pool doesn’t exist)
+			_pool is new ObjectPool<enemy class>(
+CreatedPooledItem, OnTakeFromPool, OnReturnedToPool, OnDestroyPoolObject, is true, stackDefaultCapacity, maxPoolSize)
+		Return _pool
+IObjectPool<enemy class> _pool
+Function CreatedPooledItem():
+	go <- Instantiate basic enemy at set location & rotation
+	poolEnemy <- go(find enemy component)
+	go name <- “poolEnemy”
+	poolEnemy goes into pool
+	Return poolEnemy
+Function OnReturnedToPool(takes enemy):
+	Set enemy gameobject to false
+Function OnTakeFromPool(takes enemy):
+	Set enemy gameobject to true
+Function OnDestroyPoolObject(takes enemy):
+	Destroy enemy
+Function ObjectPoolSpawner():
+	Get enemy from pool
+	Enemy position <- ObjectPoolSpawnerLocation position
+Function Update():
+	Add time to timer
+	if(timer is greater or equal to 2)
+		ObjectPoolSpawner()
+		Timer <- 0
+```
+**Enemy**
+``` text
+//—Initialization—
+isPool <- true
+IObjectPool<enemy class> pool {get set}
+
+//—Game Loop—
+Function OnCollisionEnter2D(collision)
+if(enemy is dead)
+	if(isPool <- true)
+		ReturnToPool()
+	Else
+		Destroy Enemy
+Function ReturnToPool():
+	Release this object from pool
+```
+### Explanation: 
+Implemented by creating a set of functions attached to the ObjectPool variable that are then built upon to carry out the different functions (spawn, remove, take, return).  It then runs these functions accordingly during events like when the pool requests an enemy that was not created, reuses an enemy, needs to delete one, and returns one. It then gets the enemy using Pool.Get(), and spawns it at the spawner location specified by the user. Then in the update it’ll call to summon the ObjectPoolSpawner function on a 2 second timer. This was implemented this way since it can limit how much memory the spawner uses compared to the original spawner, allowing for more enemies to exist while creating less garbage for the game to deal with.
+## VFX Object Pooling:
+### Flowchart:
+	![Object Pooling](./Diagrams/VFX_ObjectPooling.svg)
+### Explanation: 
+The landing and enemy stomp effects generate many short-lived particles. Without optimization, these particles are repeatedly instantiated and destroyed, causing unnecessary CPU overhead and memory allocations.
+	To address this problem, I implemented a dynamic object pool using a Stack. When a particle is requested, the pool reuses an inactive particle if one is available. Otherwise, it creates a new one. When a particle reaches the end of its lifetime, it is deactivated and returned to the Stack instead of being destroyed.
+	This reduces repeated object creation, destruction, and managed memory allocations. The trade-off is that inactive particles remain in memory.
+
+
+# Observer & State:
+## Achievement System:
+###Pseudocode, UML, or a flowchart:
+**State/Subject**
+``` text
+//—Initialization—
+Action playerIsDead;
+Function deadAchievement():
+Invoke PlayerIsDead if criteria is met
+```
+**Observer**
+``` text
+//—Initialization—
+Subject  Player
+loserAchievementText
+
+Function playerDied():
+	Activate loserAchievementText
+Function Awake():
+if(player exists in instance)
+	Subscribe observer to player
+Function OnDestroy():
+if(player exists in instance)
+	Unsubscribe observer from player
+```
+### Explanation: 
+Implemented by having the subject check if the criteria is met to award the player their achievement. If it’s met, the observer observes that the subject’s criteria is met, and then proceeds to announce the achievement to the player. The observer also applies and removes itself from the player with the awake and destroy functions. This was implemented as a troll achievement. In a more built upon game, this could be used for many different achievements to provide players with extra challenges to complete or little kick out of the player. This benefits our project by allowing us to create more achievements in the future based upon this simple achievement system created for the player dying.
+
+## VFX:
+### Flowchart:
+![Observer Pattern](./Diagrams/VFX_Observer.svg)
+### Explanation: 
+The Observer pattern is used to trigger visual effects when the player lands on the ground or stomps an enemy.
+	Movement and Enemy notify the Subject when these gameplay events occur. The observer subscribes to the corresponding events and receives the position at which the visual effect should be played. It then calls the GameManager, which forwards the request to VFXEffects.
+	This separates gameplay logic from visual effect implementation. Movement and Enemy do not need to know how particles are generated or managed. As a result, visual effects can be modified or extended without changing the core gameplay logic.
+
+### Enemy States:
+	pseudocode, UML, or a flowchart:
+	Explanation: Basically just patrols between two points and then when the player enters the sight radius, it moves towards the player. It helps add some difficulty to the enemies as they are now an actual threat. 
+
+# Performance Profiling:
+## Unity Profiler:
+### VFX Object Pooling:
+General Comparison
+<img src="./Screenshots/VFXPooling_Comparison.png" width="100">
+Destroy Count Comparison
+<img src="./Screenshots/VFXPooling_Comparison_DestroyCount.png" width="100">
+Instantiate Count Comparison
+<img src="./Screenshots/VFXPooling_Comparison_InstantiateCount.png" width="100">
+OnCollisionEnter2D Count Comparison
+<img src="./Screenshots/VFXPooling_Comparison_OnCollisionEnter2DCounts.png" width="100">
+Hierarchy after one jump
+<img src="./Screenshots/VFXPooling_Hierarchy.png" width="100">
+
+## Plugin/Dll:
+https://docs.unity3d.com/Packages/com.unity.project-auditor@3.2/manual/index.html 
+
+Unity plugin that helps with game optimization by showing high memory usage, performance, and also gives build report insights.
+
+
+
+
+
+
+### Acknowledgements of third-party assets:
+ChatGPT was used for generating landing and stomp particle effect code.
+
+
+
+GED Project Check-in:
+
+
+
+
+
+
+
 # Team 1 GED Final Project
 
 Group Formation:
